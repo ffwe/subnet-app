@@ -149,7 +149,8 @@ const getStyles = (darkMode: boolean): { [k: string]: React.CSSProperties } => {
 const SubnetCalculator: React.FC = () => {
 	const [networkAddressWithPrefix, setNetworkAddressWithPrefix] = useState<string>('');
 	const [desiredSubnets, setDesiredSubnets] = useState<number>(0);
-	const [desiredHosts, setDesiredHosts] = useState<number>(0);
+	const [desiredHosts, setDesiredHosts] = useState('');
+	const [hostError, setHostError] = useState('');
 	const [subnets, setSubnets] = useState<SubnetResult[]>([]);
 	const [calculationType, setCalculationType] = useState<'subnetCount' | 'hostCount'>('subnetCount');
 	const [darkMode, setDarkMode] = useState<boolean>(true);
@@ -158,13 +159,21 @@ const SubnetCalculator: React.FC = () => {
 	const [plainTextView, setPlainTextView] = useState<boolean>(false);
 
 	const calculate = () => {
+		setHostError('');
 		const parts = networkAddressWithPrefix.split('/');
 		const networkAddress = parts[0] || '';
 		const prefix = parts[1] || '';
 		if (calculationType === 'subnetCount') {
 			setSubnets(calculateSubnetsBySubnetCount(networkAddress.trim(), prefix.trim(), desiredSubnets));
 		} else {
-			setSubnets(calculateSubnetsByHostCount(networkAddress.trim(), prefix.trim(), desiredHosts));
+			try {
+				if (parts.length !== 2) throw new RangeError('주소/접두사 형식으로 입력하세요.');
+				setSubnets(calculateSubnetsByHostCount(networkAddress.trim(), prefix.trim(), Number(desiredHosts)));
+			} catch (error) {
+				if (!(error instanceof RangeError)) throw error;
+				setSubnets([]);
+				setHostError(error.message);
+			}
 		}
 	};
 
@@ -255,13 +264,15 @@ const SubnetCalculator: React.FC = () => {
 							aria-label="원하는 호스트 개수"
 							style={styles.input}
 							type="number"
-							min={0}
+							min={1}
+							value={desiredHosts}
 							placeholder="원하는 호스트 개수"
-							onChange={(e) => setDesiredHosts(Number(e.target.value))}
+							onChange={(e) => setDesiredHosts(e.target.value)}
 						/>
 					)}
 				</div>
 
+				{calculationType === 'hostCount' && hostError && <div role="alert">{hostError}</div>}
 				{subnets.length > 0 && (
 					<div style={styles.results}>
 						<div style={{ marginBottom: 10, fontWeight: 700, color: styles.title.color as string }}>계산 결과</div>
